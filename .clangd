@@ -1,0 +1,9 @@
+CompileFlags:
+  Add:
+    - -std=c++20
+    - -Isrc
+    - -Isrc/asio
+    - -Isrc/hiredis
+    - -Wall
+    - -Wextra
+  Compiler: C:/msys64/ucrt64/bin/g++.exe
