@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(SeatForge LANGUAGES CXX)
+project(SeatForge LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -44,7 +44,10 @@ add_library(engine_lib STATIC
 )
 target_include_directories(engine_lib PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/src/asio ${CMAKE_CURRENT_SOURCE_DIR}/src/hiredis)
 target_compile_definitions(engine_lib PUBLIC ASIO_STANDALONE)
-target_link_libraries(engine_lib ws2_32 wsock32 hiredis_lib)
+target_link_libraries(engine_lib PUBLIC hiredis_lib Threads::Threads)
+if(WIN32)
+    target_link_libraries(engine_lib PUBLIC ws2_32 wsock32)
+endif()
 
 enable_testing()
 
@@ -97,10 +100,15 @@ target_link_libraries(booking_demo PRIVATE engine_lib Threads::Threads)
 add_executable(booking_client src/client/booking_client.cpp)
 target_include_directories(booking_client PRIVATE src src/asio)
 target_compile_definitions(booking_client PRIVATE ASIO_STANDALONE)
-target_link_libraries(booking_client PRIVATE ws2_32 wsock32)
+if(WIN32)
+    target_link_libraries(booking_client PRIVATE ws2_32 wsock32)
+endif()
 
 add_executable(stress_runner src/client/stress_runner.cpp src/client/booking_client.cpp)
 target_include_directories(stress_runner PRIVATE src src/asio)
-target_compile_definitions(stress_runner PRIVATE ASIO_STANDALONE)
-target_link_libraries(stress_runner PRIVATE ws2_32 wsock32 Threads::Threads)
+target_compile_definitions(stress_runner PRIVATE ASIO_STANDALONE STRESS_RUNNER_LINK)
+target_link_libraries(stress_runner PRIVATE Threads::Threads)
+if(WIN32)
+    target_link_libraries(stress_runner PRIVATE ws2_32 wsock32)
+endif()
 
