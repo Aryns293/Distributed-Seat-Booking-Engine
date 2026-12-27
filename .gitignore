@@ -1,4 +1,8 @@
 *.exe
 *.bin
+*.o
+*.a
+*.zip
+.DS_Store
 build/
 wsl_ip.txt
