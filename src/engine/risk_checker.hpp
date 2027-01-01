@@ -3,8 +3,11 @@
 #include <chrono>
 #include <unordered_map>
 #include <mutex>
+#include <condition_variable>
 #include <cstdint>
 #include <list>
+#include <set>
+#include <utility>
 #include <vector>
 
 namespace seatforge {
@@ -15,7 +18,7 @@ public:
         Accepted,
         RejectedInvalidInput,
         RejectedRateLimited,
-        RejectedDuplicate,
+        RejectedDuplicate, // Reserved/unused; retries return the cached outcome
         RejectedSeatUnavailable
     };
 
@@ -35,6 +38,7 @@ private:
     struct ClientState {
         struct RequestResult {
             uint64_t requestId;
+            uint32_t seatId;
             RequestOutcome outcome;
             uint32_t holdToken;
         };
@@ -45,6 +49,8 @@ private:
 
     std::unordered_map<uint32_t, ClientState> clientStates_;
     std::list<uint32_t> lruList_;
+    std::set<std::pair<uint32_t, uint64_t>> inFlightRequests_;
+    std::condition_variable inFlightCv_;
     std::mutex mutex_;
 };
 

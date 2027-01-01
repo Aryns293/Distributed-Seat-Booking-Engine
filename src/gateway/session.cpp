@@ -21,6 +21,7 @@ void Session::doRead() {
     asio::async_read(socket_, asio::buffer(&readMsg_, sizeof(WireMessage)),
         [this, self](asio::error_code ec, std::size_t /*length*/) {
             if (!ec) {
+                writeMsg_ = WireMessage{};
                 writeMsg_.type = MessageType::Response;
                 writeMsg_.payload.response.requestId = 0;
                 writeMsg_.payload.response.holdToken = 0;

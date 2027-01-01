@@ -26,8 +26,8 @@ private:
     RiskChecker& riskChecker_;
     BookingEngine& engine_;
     DistributedRateLimiter* rateLimiter_;
-    WireMessage readMsg_;
-    WireMessage writeMsg_;
+    WireMessage readMsg_{};
+    WireMessage writeMsg_{};
 };
 
 }

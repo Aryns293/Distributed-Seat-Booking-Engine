@@ -22,14 +22,10 @@ std::string loadScriptFile(const std::string& path) {
     return buffer.str();
 }
 
-Gateway* g_gateway = nullptr;
+volatile std::sig_atomic_t g_stopRequested = 0;
 
-void signalHandler(int signum) {
-    std::cout << "\nInterrupt signal (" << signum << ") received. Shutting down...\n";
-    if (g_gateway) {
-        g_gateway->stop();
-    }
-    exit(signum);
+void signalHandler(int /*signum*/) {
+    g_stopRequested = 1;
 }
 
 int main() {
@@ -58,19 +54,20 @@ int main() {
     } else {
         std::cerr << "Warning: Could not load token_bucket.lua. Redis limiter might fail.\n";
     }
-    DistributedRateLimiter rateLimiter(redisClient, 50, 50.0); // 50 reqs/sec global capacity
+    DistributedRateLimiter rateLimiter(redisClient, 50, 50.0); // 50 reqs/sec per client ID (rl:client:<clientId>)
     
     // 5. Gateway
     Gateway gateway(8080, checker, engine, &rateLimiter);
-    g_gateway = &gateway;
     
     std::cout << "Server running on port 8080. Press Ctrl+C to stop.\n";
     gateway.start();
     
-    // Block forever until signal
-    while (true) {
-        std::this_thread::sleep_for(std::chrono::hours(1));
+    // Wait until SIGINT/SIGTERM sets the async-signal-safe flag
+    while (!g_stopRequested) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
     
+    std::cout << "\nShutdown signal received. Shutting down...\n";
+    gateway.stop();
     return 0;
 }

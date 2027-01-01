@@ -8,7 +8,10 @@ BookingClient::BookingClient(const std::string& host, short port)
 
 bool BookingClient::connect() {
     asio::error_code ec;
-    socket_.connect(asio::ip::tcp::endpoint(asio::ip::address::from_string(host_), port_), ec);
+    asio::ip::tcp::resolver resolver(ioContext_);
+    auto endpoints = resolver.resolve(host_, std::to_string(port_), ec);
+    if (ec) return false;
+    asio::connect(socket_, endpoints, ec);
     return !ec;
 }
 
@@ -18,7 +21,7 @@ void BookingClient::disconnect() {
 }
 
 WireMessage BookingClient::sendRequest(const WireMessage& req) {
-    WireMessage resp;
+    WireMessage resp{};
     resp.type = MessageType::Response;
     resp.payload.response.outcome = 99; // Default unknown error
     
@@ -26,8 +29,10 @@ WireMessage BookingClient::sendRequest(const WireMessage& req) {
     asio::write(socket_, asio::buffer(&req, sizeof(WireMessage)), ec);
     if (ec) return resp;
     
-    asio::read(socket_, asio::buffer(&resp, sizeof(WireMessage)), ec);
-    return resp;
+    WireMessage tmp{};
+    asio::read(socket_, asio::buffer(&tmp, sizeof(WireMessage)), ec);
+    if (ec || tmp.type != MessageType::Response) return resp;
+    return tmp;
 }
 
 }
@@ -35,7 +40,7 @@ WireMessage BookingClient::sendRequest(const WireMessage& req) {
 #ifndef STRESS_RUNNER_LINK
 int main(int argc, char* argv[]) {
     if (argc < 4) {
-        std::cerr << "Usage: booking_client <host> <port> <action> [seatId] [clientId] [holdToken]\n";
+        std::cerr << "Usage: booking_client <host> <port> <action> [seatId] [clientId] [holdToken|requestId]\n";
         std::cerr << "Actions: hold, release, confirm\n";
         return 1;
     }
@@ -50,13 +55,15 @@ int main(int argc, char* argv[]) {
         return 1;
     }
     
-    seatforge::WireMessage req;
+    seatforge::WireMessage req{};
     
     if (action == "hold" && argc >= 6) {
         req.type = seatforge::MessageType::HoldRequest;
         req.payload.hold.seatId = std::stoi(argv[4]);
         req.payload.hold.clientId = std::stoi(argv[5]);
-        req.payload.hold.requestId = 1000 + req.payload.hold.clientId; // Mock
+        req.payload.hold.requestId = (argc >= 7)
+            ? std::stoull(argv[6])
+            : static_cast<uint64_t>(1000 + req.payload.hold.clientId); // Default mock
     } else if (action == "release" && argc >= 7) {
         req.type = seatforge::MessageType::ReleaseRequest;
         req.payload.release.seatId = std::stoi(argv[4]);
@@ -79,7 +86,7 @@ int main(int argc, char* argv[]) {
             case 0: return "Accepted (Success)";
             case 1: return "RejectedInvalidInput";
             case 2: return "RejectedRateLimited";
-            case 3: return "RejectedDuplicate";
+            case 3: return "RejectedDuplicate"; // Reserved/unused; RiskChecker replays cached outcome
             case 4: return "RejectedSeatUnavailable";
             default: return "UnknownError";
         }
